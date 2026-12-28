@@ -36,9 +36,6 @@ on:
         required: true
         type: string
 
-permissions:
-  issues: write
-
 jobs:
   build-benchmark:
     name: Build benchmark and generate data
@@ -83,20 +80,20 @@ jobs:
           key: benchmarks-data-${{ inputs.benchmark }}-${{ inputs.benchmark-scale }}
       - name: Generate data
         if: steps.get-benchmark-data-cache.outputs.cache-hit != 'true'
+        env:
+          BENCHMARK: ${{ inputs.benchmark }}
+          SCALE: ${{ inputs.benchmark-scale }}
         run: |
           rm -rf data
           mkdir data
-          WAREHOUSE_PATH=$(pwd)/data/warehouse
-          METASTORE_PATH=$(pwd)/data/metastore
-          BENCHMARK_JAR=$(ls benchmarks-spark-native-*.jar)
-          $SPARK_HOME/bin/spark-submit \
-            --master local\[4\] \
-            --conf spark.sql.warehouse.dir=$WAREHOUSE_PATH \
-            --conf spark.hadoop.javax.jdo.option.ConnectionURL=jdbc:derby:\;databaseName=$METASTORE_PATH\;create=true \
+          "$SPARK_HOME/bin/spark-submit" \
+            --master 'local[4]' \
+            --conf "spark.sql.warehouse.dir=$PWD/data/warehouse" \
+            --conf "spark.hadoop.javax.jdo.option.ConnectionURL=jdbc:derby:;databaseName=$PWD/data/metastore;create=true" \
             --conf spark.driver.memory=4g \
             --class cn.wangz.spark.benchmarks.Main \
-            $BENCHMARK_JAR \
-            data --type=${{ inputs.benchmark }} --scale=${{ inputs.benchmark-scale }}
+            benchmarks-spark-native-*.jar \
+            data --type="$BENCHMARK" --scale="$SCALE"
       - name: Cached benchmark data
         if: steps.get-benchmark-data-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5

@@ -1,0 +1,110 @@
+name: Spark Shuffle Benchmark (Celeborn and Uniffle)
+run-name: Spark Shuffle Benchmark (${{ inputs.benchmark }}-${{ inputs.benchmark-scale }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      benchmark:
+        description: Benchmark suite
+        type: choice
+        options: [tpch, tpcds]
+        default: tpch
+        required: true
+      benchmark-scale:
+        description: Scale factor
+        type: choice
+        options: [tiny, '1', '10']
+        default: '1'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-benchmark:
+    uses: ./.github/workflows/build-benchmark.yml
+    with:
+      java-version: '17'
+      spark-version: '3.5.4'
+      benchmark: ${{ inputs.benchmark }}
+      benchmark-scale: ${{ inputs.benchmark-scale }}
+
+  run-benchmark:
+    name: Compare Spark, Celeborn and Uniffle
+    needs: build-benchmark
+    runs-on: ubuntu-latest
+    env:
+      BENCHMARK: ${{ inputs.benchmark }}
+      SCALE: ${{ inputs.benchmark-scale }}
+      SPARK_LOCAL_IP: 127.0.0.1
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Get cached benchmark lib
+        uses: actions/cache/restore@v5
+        with:
+          path: benchmarks-spark-native-*.jar
+          key: benchmarks-spark-native-lib-${{ hashFiles('pom.xml', '**/*.scala', '**/*.java') }}
+          fail-on-cache-miss: 'true'
+      - name: Get cached benchmark data
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            data/warehouse/*
+            data/metastore/*
+            check_files_${{ inputs.benchmark }}/*
+          key: benchmarks-data-${{ inputs.benchmark }}-${{ inputs.benchmark-scale }}
+          fail-on-cache-miss: 'true'
+      - name: Setup Spark
+        uses: ./.github/actions/setup-spark
+        with:
+          spark-version: '3.5.4'
+      - name: Cache shuffle service distributions
+        uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/shuffle-archives
+          key: shuffle-archives-${{ hashFiles('scripts/run-shuffle-benchmark.sh') }}
+
+      # Run sequentially so all three use the same runner and Hive metastore.
+      - name: Run Spark with default shuffle
+        run: bash scripts/run-shuffle-benchmark.sh vanilla
+      - name: Run Spark with Celeborn
+        run: bash scripts/run-shuffle-benchmark.sh celeborn
+      - name: Run Spark with Uniffle
+        run: bash scripts/run-shuffle-benchmark.sh uniffle
+      - name: Generate comparison
+        run: |
+          {
+            echo '| Shuffle | Queries | Sum of mean query times (ms) |'
+            echo '| --- | ---: | ---: |'
+            for engine in vanilla celeborn uniffle; do
+              jq -r --arg engine "$engine" \
+                '"| \($engine) | \(length) | \([.[]] | add | round) |"' \
+                "benchmark-results/$engine/${BENCHMARK}_${SCALE}.json"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+          python -m pip install -r requirements.txt
+          python scripts/generate-comparison.py \
+            benchmark-results/{vanilla,celeborn,uniffle}/"${BENCHMARK}_${SCALE}.json" \
+            --labels Spark Celeborn Uniffle \
+            --benchmark "$BENCHMARK" --title "$BENCHMARK-$SCALE"
+      - name: Upload results and comparison
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: shuffle_${{ inputs.benchmark }}-${{ inputs.benchmark-scale }}
+          if-no-files-found: error
+          path: |
+            benchmark-results/*/*.json
+            *_allqueries.png
+            *_queries_compare.png
+            *_queries_speedup_*.png
+      - name: Upload shuffle service logs
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: shuffle_logs_${{ inputs.benchmark }}-${{ inputs.benchmark-scale }}
+          path: benchmark-results/logs/

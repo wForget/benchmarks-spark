@@ -51,14 +51,11 @@ def generate_query_speedup_chart(baseline, comparison, label1: str, label2: str,
     bars = ax.bar(queries, speedups, color='skyblue')
 
     # Add text annotations
-    for bar, speedup in zip(bars, speedups):
+    for bar in bars:
         yval = bar.get_height()
-        if yval >= 0:
-            ax.text(bar.get_x() + bar.get_width() / 2.0, min(800, yval+5), f'{yval:.0f}%', va='bottom', ha='center', fontsize=8,
-                    color='blue', rotation=90)
-        else:
-            ax.text(bar.get_x() + bar.get_width() / 2.0, yval, f'{yval:.0f}%', va='top', ha='center', fontsize=8,
-                    color='blue', rotation=90)
+        ax.text(bar.get_x() + bar.get_width() / 2.0, yval, f'{yval:.0f}%',
+                va='bottom' if yval >= 0 else 'top', ha='center', fontsize=8,
+                color='blue', rotation=90)
 
     # Add title and labels
     ax.set_title(label2 + " speedup over " + label1 + " (" + title + ")")
@@ -67,13 +64,7 @@ def generate_query_speedup_chart(baseline, comparison, label1: str, label2: str,
 
     # Customize the y-axis to handle both positive and negative values better
     ax.axhline(0, color='black', linewidth=0.8)
-    min_value = (min(speedups) // 100) * 100
-    max_value = ((max(speedups) // 100) + 1) * 100 + 50
-    if benchmark == "tpch":
-        ax.set_ylim(min_value, max_value)
-    else:
-        # TODO improve this
-        ax.set_ylim(-250, 300)
+    ax.margins(y=0.15)
 
     # Show grid for better readability
     ax.yaxis.grid(True)
@@ -109,8 +100,8 @@ def generate_query_comparison_chart(results, labels, benchmark: str, title: str)
     # Add labels, title, and legend
     ax.set_title(title)
     ax.set_xlabel('Queries')
-    ax.set_ylabel('Query Time (seconds)')
-    ax.set_xticks(index + bar_width / 2)
+    ax.set_ylabel('Query time (ms)')
+    ax.set_xticks(index + bar_width * (len(results) - 1) / 2)
     ax.set_xticklabels(queries)
     ax.legend()
 
@@ -132,7 +123,7 @@ def generate_summary(results, labels, benchmark: str, title: str):
 
     # Add title and labels
     ax.set_title(title)
-    ax.set_ylabel(f'Time in seconds to run all {len(queries)} {benchmark} queries (lower is better)')
+    ax.set_ylabel(f'Total time for {len(queries)} {benchmark} queries (ms, lower is better)')
 
     times = [round(x,0) for x in timings]
 
@@ -142,8 +133,9 @@ def generate_summary(results, labels, benchmark: str, title: str):
     # Add text annotations
     for bar in bars:
         yval = bar.get_height()
-        ax.text(bar.get_x() + bar.get_width() / 2.0, yval, f'{yval}', va='bottom')  # va: vertical alignment
+        ax.text(bar.get_x() + bar.get_width() / 2.0, yval, f'{yval:,.0f}', va='bottom', ha='center')
 
+    fig.tight_layout()
     plt.savefig(f'{benchmark}_allqueries.png', format='png')
 
 def query_names(result):

@@ -107,6 +107,25 @@ To write benchmark results to HDFS directly:
 benchmark --type=tpcds --scale=1 --output=hdfs://namenode:8020/benchmarks/vanilla
 ```
 
+## Compare Spark shuffle managers in GitHub Actions
+
+Open **Actions → Spark Shuffle Benchmark (Celeborn and Uniffle) → Run workflow**.
+Select `tpch` (default) or `tpcds` and a scale factor of `tiny`, `1` (default), or `10`.
+Use `tpch` with `tiny` for a quick integration check.
+
+The [workflow](.github/workflows/benchmark-shuffle.yml) reuses the benchmark build
+and dataset cache. It runs Spark's default shuffle, [Celeborn 0.6.3](https://celeborn.apache.org/docs/0.6.3/)
+and [Uniffle 0.10.0](https://github.com/apache/uniffle/tree/v0.10.0) sequentially
+on one runner with Spark 3.5.4, Java 17, `local[4]`, a 4 GiB driver and Kryo.
+Each remote service runs on the same machine as Spark with one worker or shuffle
+server and local storage. These timings include contention for the runner's CPU
+and disk and do not measure cross-host network performance.
+
+The job summary shows the sum of mean query times in milliseconds. Download
+`shuffle_<benchmark>-<scale>` for the three JSON files, total and per-query
+charts, and speedups relative to Spark. On failure, the workflow also uploads
+available service logs in `shuffle_logs_<benchmark>-<scale>`.
+
 ## Compare results
 
 The comparison script is used to compare multiple benchmark result files. It is mostly copied from [datafusion-benchmarks](https://github.com/apache/datafusion-benchmarks/blob/main/scripts/generate-comparison.py).
@@ -116,5 +135,5 @@ Example of comparing two benchmark result files:
 ```
 python scripts/generate-comparison.py \
   benchmark-results/vanilla/tpcds_1.json benchmark-results/comet/tpcds_1.json \
-  --labels "Spark" "Comet" -benchmark "tpcds" --title "tpcds-1"
+  --labels "Spark" "Comet" --benchmark "tpcds" --title "tpcds-1"
 ```
