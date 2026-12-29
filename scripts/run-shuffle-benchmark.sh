@@ -138,7 +138,7 @@ case "$engine" in
 esac
 
 "$SPARK_HOME/bin/spark-submit" \
-  --master 'local[4]' --driver-memory 4g \
+  --master 'local[4]' --driver-memory 8g \
   --driver-java-options "$(jvm_options "$engine-driver")" \
   --conf spark.log.level=WARN \
   --conf "spark.sql.warehouse.dir=$PWD/data/warehouse" \
