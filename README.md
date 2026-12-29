@@ -126,6 +126,13 @@ The job summary shows the sum of mean query times in milliseconds. Download
 charts, and speedups relative to Spark. On failure, the workflow also uploads
 available service logs in `shuffle_logs_<benchmark>-<scale>`.
 
+The `profile-cpu` input is enabled by default. [async-profiler 4.6](https://github.com/async-profiler/async-profiler/releases/tag/v4.6)
+samples CPU time at 10 ms intervals for each Spark driver and shuffle service
+from JVM startup through shutdown. Download `shuffle_cpu_<benchmark>-<scale>`
+and open the HTML flame graphs in a browser. For example, compare
+`celeborn-driver.html` with `celeborn-worker.html` to see where each process
+spends CPU time. Disable `profile-cpu` to measure timings without sampling overhead.
+
 If a Spark driver or shuffle service JVM runs out of heap, download the
 `.hprof` files from `shuffle_heap_dumps_<benchmark>-<scale>` within 3 days.
 Each filename identifies the engine and process, for example
