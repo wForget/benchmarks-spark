@@ -4,7 +4,8 @@ set -euo pipefail
 engine=${1:?Expected vanilla, celeborn or uniffle}
 work_dir=$(mktemp -d "${RUNNER_TEMP:?}/shuffle.XXXXXX")
 logs="$PWD/benchmark-results/logs"
-mkdir -p "$logs"
+heap_dumps="$RUNNER_TEMP/shuffle-heap-dumps"
+mkdir -p "$logs" "$heap_dumps"
 pids=()
 
 cleanup() {
@@ -29,10 +30,15 @@ install_release() {
   tar -xzf "$archive" --strip-components=1 -C "$work_dir"
 }
 
+heap_dump_options() {
+  printf '%s' "-XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=\"$heap_dumps/$1.hprof\""
+}
+
 start_service() {
   local name=$1
   shift
-  "$@" >"$logs/$name.log" 2>&1 &
+  JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }$(heap_dump_options "$name")" \
+    "$@" >"$logs/$name.log" 2>&1 &
   pids+=("$!")
 }
 
@@ -127,6 +133,7 @@ esac
 
 "$SPARK_HOME/bin/spark-submit" \
   --master 'local[4]' --driver-memory 4g \
+  --driver-java-options "$(heap_dump_options "$engine-driver")" \
   --conf spark.log.level=WARN \
   --conf "spark.sql.warehouse.dir=$PWD/data/warehouse" \
   --conf "spark.hadoop.javax.jdo.option.ConnectionURL=jdbc:derby:;databaseName=$PWD/data/metastore;create=true" \

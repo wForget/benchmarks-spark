@@ -108,3 +108,12 @@ jobs:
         with:
           name: shuffle_logs_${{ inputs.benchmark }}-${{ inputs.benchmark-scale }}
           path: benchmark-results/logs/
+      - name: Upload JVM heap dumps
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: shuffle_heap_dumps_${{ inputs.benchmark }}-${{ inputs.benchmark-scale }}
+          path: ${{ runner.temp }}/shuffle-heap-dumps/*.hprof
+          if-no-files-found: ignore
+          compression-level: 1
+          retention-days: 3

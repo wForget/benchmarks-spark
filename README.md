@@ -126,6 +126,12 @@ The job summary shows the sum of mean query times in milliseconds. Download
 charts, and speedups relative to Spark. On failure, the workflow also uploads
 available service logs in `shuffle_logs_<benchmark>-<scale>`.
 
+If a Spark driver or shuffle service JVM runs out of heap, download the
+`.hprof` files from `shuffle_heap_dumps_<benchmark>-<scale>` within 3 days.
+Each filename identifies the engine and process, for example
+`celeborn-driver.hprof` or `celeborn-worker.hprof`. Heap dumps can contain
+sensitive runtime data.
+
 ## Compare results
 
 The comparison script is used to compare multiple benchmark result files. It is mostly copied from [datafusion-benchmarks](https://github.com/apache/datafusion-benchmarks/blob/main/scripts/generate-comparison.py).
