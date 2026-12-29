@@ -17,7 +17,7 @@ on:
         default: '1'
         required: true
       profile-cpu:
-        description: Collect CPU flame graphs with async-profiler
+        description: Collect CPU and wall-clock flame graphs with async-profiler
         type: boolean
         default: true
 
@@ -79,8 +79,9 @@ jobs:
           dist="async-profiler-$version-linux-x64"
           curl -fsSL --retry 3 "https://github.com/async-profiler/async-profiler/releases/download/v$version/$dist.tar.gz" -o "$dist.tar.gz"
           echo "1e79ed54d8952889a2e74f993d22ee925e3322460d4f37a2ed95bfb88585da36  $dist.tar.gz" | sha256sum -c -
-          tar -xzf "$dist.tar.gz" "$dist/lib/libasyncProfiler.so"
+          tar -xzf "$dist.tar.gz" "$dist/lib/libasyncProfiler.so" "$dist/bin/jfrconv"
           echo "ASYNC_PROFILER_LIB=$RUNNER_TEMP/$dist/lib/libasyncProfiler.so" >> "$GITHUB_ENV"
+          echo "JFRCONV=$RUNNER_TEMP/$dist/bin/jfrconv" >> "$GITHUB_ENV"
 
       # Run sequentially so all three use the same runner and Hive metastore.
       - name: Run Spark with default shuffle
@@ -122,12 +123,41 @@ jobs:
         with:
           name: shuffle_logs_${{ inputs.benchmark }}-${{ inputs.benchmark-scale }}
           path: benchmark-results/logs/
+      - name: Upload Spark event logs
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: shuffle_event_logs_${{ inputs.benchmark }}-${{ inputs.benchmark-scale }}
+          path: ${{ runner.temp }}/shuffle-event-logs/
+          if-no-files-found: error
+          compression-level: 0
+      - name: Split CPU and wall-clock recordings into flame graphs
+        if: always() && inputs.profile-cpu
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir -p shuffle-cpu-profiles shuffle-wall-profiles
+          status=0
+          for recording in shuffle-jfr/*.jfr; do
+            [[ -s "$recording" ]] || continue
+            name=$(basename "$recording" .jfr)
+            for mode in cpu wall; do
+              "$JFRCONV" "--$mode" "$recording" "shuffle-$mode-profiles/$name.html" || status=1
+            done
+          done
+          exit "$status"
       - name: Upload CPU flame graphs
         if: always() && inputs.profile-cpu
         uses: actions/upload-artifact@v6
         with:
           name: shuffle_cpu_${{ inputs.benchmark }}-${{ inputs.benchmark-scale }}
           path: ${{ runner.temp }}/shuffle-cpu-profiles/*.html
+          if-no-files-found: error
+      - name: Upload wall-clock flame graphs
+        if: always() && inputs.profile-cpu
+        uses: actions/upload-artifact@v6
+        with:
+          name: shuffle_wall_${{ inputs.benchmark }}-${{ inputs.benchmark-scale }}
+          path: ${{ runner.temp }}/shuffle-wall-profiles/*.html
           if-no-files-found: error
       - name: Upload JVM heap dumps
         if: always()

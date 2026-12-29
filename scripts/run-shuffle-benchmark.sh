@@ -5,9 +5,15 @@ engine=${1:?Expected vanilla, celeborn or uniffle}
 work_dir=$(mktemp -d "${RUNNER_TEMP:?}/shuffle.XXXXXX")
 logs="$PWD/benchmark-results/logs"
 heap_dumps="$RUNNER_TEMP/shuffle-heap-dumps"
-cpu_profiles="$RUNNER_TEMP/shuffle-cpu-profiles"
-mkdir -p "$logs" "$heap_dumps" "$cpu_profiles"
+recordings="$RUNNER_TEMP/shuffle-jfr"
+mkdir -p "$logs" "$heap_dumps" "$recordings"
 pids=()
+
+# Match the memory tier and local disk fallback on both shuffle servers.
+server_memory=1g
+storage_ratio=0.5
+celeborn_storage=MEMORY,HDD
+uniffle_storage=MEMORY_LOCALFILE
 
 cleanup() {
   # Let the worker deregister before stopping its master.
@@ -32,11 +38,13 @@ install_release() {
 }
 
 jvm_options() {
-  local name=$1
+  local name=$1 cpu_event=cpu
   printf '%s' "-XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=\"$heap_dumps/$name.hprof\""
   if [[ -n "${ASYNC_PROFILER_LIB:-}" ]]; then
-    printf ' "-agentpath:%s=start,event=cpu,interval=10ms,file=%s/%s.html"' \
-      "$ASYNC_PROFILER_LIB" "$cpu_profiles" "$name"
+    # On macOS the default CPU sampler already uses the wall-clock engine.
+    if [[ "$OSTYPE" == darwin* ]]; then cpu_event=itimer; fi
+    printf ' "-agentpath:%s=start,event=%s,interval=10ms,wall=50ms,file=%s/%s.jfr"' \
+      "$ASYNC_PROFILER_LIB" "$cpu_event" "$recordings" "$name"
   fi
 }
 
@@ -68,10 +76,13 @@ start_celeborn() {
   install_release celeborn/celeborn-0.6.3/apache-celeborn-0.6.3-bin.tgz \
     ba86c9799348a260bdd5c12a3dad3f5ca32236e609ee659aab8116b6445583605a755adac8271861b65b928fee630cd87151293e4b319df1561d7cb2e4f4e229
   export CELEBORN_NO_DAEMONIZE=1 CELEBORN_LOCAL_IP=127.0.0.1
+  export CELEBORN_WORKER_MEMORY=$server_memory CELEBORN_WORKER_OFFHEAP_MEMORY=$server_memory
   cat >"$work_dir/conf/celeborn-defaults.conf" <<EOF
 celeborn.master.host 127.0.0.1
 celeborn.master.http.host 127.0.0.1
 celeborn.worker.http.host 127.0.0.1
+celeborn.storage.availableTypes $celeborn_storage
+celeborn.worker.directMemoryRatioForMemoryFileStorage $storage_ratio
 celeborn.worker.storage.dirs $work_dir/shuffle
 celeborn.worker.storage.disk.reserve.size 1g
 EOF
@@ -94,7 +105,8 @@ rss.rpc.server.port 19997
 rss.rpc.executor.size 16
 rss.jetty.http.port 19996
 rss.coordinator.quorum 127.0.0.1:19999
-rss.storage.type MEMORY_LOCALFILE
+rss.storage.type $uniffle_storage
+rss.server.buffer.capacity.ratio $storage_ratio
 rss.storage.basePath $work_dir/shuffle
 rss.server.heartbeat.delay 1000
 EOF
@@ -104,7 +116,7 @@ EOF
   start_service uniffle-coordinator java -Xmx1g --add-opens=java.base/java.lang=ALL-UNNAMED \
     -Dorg.apache.logging.log4j.level=INFO -cp "$work_dir/jars/coordinator/*:$work_dir/hadoop/*" \
     org.apache.uniffle.coordinator.CoordinatorServer --conf "$work_dir/conf/coordinator.conf"
-  start_service uniffle-server java -Xmx1g -XX:MaxDirectMemorySize=1g \
+  start_service uniffle-server java "-Xmx$server_memory" "-XX:MaxDirectMemorySize=$server_memory" \
     -Dorg.apache.logging.log4j.level=INFO -cp "$work_dir/jars/server/*:$work_dir/hadoop/*" \
     org.apache.uniffle.server.ShuffleServer --conf "$work_dir/conf/server.conf"
   wait_for_registration 'http://127.0.0.1:19998/api/server/nodes?status=ACTIVE' '.data | length > 0'
@@ -120,6 +132,7 @@ case "$engine" in
       --conf spark.shuffle.manager=org.apache.spark.shuffle.celeborn.SparkShuffleManager
       --conf spark.sql.adaptive.localShuffleReader.enabled=false
       --conf spark.celeborn.master.endpoints=127.0.0.1:9097
+      --conf "spark.celeborn.storage.availableTypes=$celeborn_storage"
       --conf spark.celeborn.client.push.replicate.enabled=false
       --conf spark.celeborn.client.spark.shuffle.fallback.policy=NEVER
     )
@@ -131,16 +144,22 @@ case "$engine" in
       --conf spark.shuffle.manager=org.apache.spark.shuffle.RssShuffleManager
       --conf spark.rss.coordinator.quorum=127.0.0.1:19999
       --conf spark.rss.dynamicClientConf.enabled=false
-      --conf spark.rss.storage.type=MEMORY_LOCALFILE
+      --conf "spark.rss.storage.type=$uniffle_storage"
     )
     ;;
   *) echo "Unknown shuffle engine: $engine" >&2; exit 1 ;;
 esac
 
+event_logs="$RUNNER_TEMP/shuffle-event-logs/$engine"
+mkdir -p "$event_logs"
 "$SPARK_HOME/bin/spark-submit" \
   --master 'local[4]' --driver-memory 8g \
   --driver-java-options "$(jvm_options "$engine-driver")" \
   --conf spark.log.level=WARN \
+  --conf spark.eventLog.enabled=true \
+  --conf "spark.eventLog.dir=file://$event_logs" \
+  --conf spark.eventLog.compress=true \
+  --conf spark.eventLog.compression.codec=zstd \
   --conf "spark.sql.warehouse.dir=$PWD/data/warehouse" \
   --conf "spark.hadoop.javax.jdo.option.ConnectionURL=jdbc:derby:;databaseName=$PWD/data/metastore;create=true" \
   "${args[@]}" \

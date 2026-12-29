@@ -116,22 +116,37 @@ Use `tpch` with `tiny` for a quick integration check.
 The [workflow](.github/workflows/benchmark-shuffle.yml) reuses the benchmark build
 and dataset cache. It runs Spark's default shuffle, [Celeborn 0.6.3](https://celeborn.apache.org/docs/0.6.3/)
 and [Uniffle 0.10.0](https://github.com/apache/uniffle/tree/v0.10.0) sequentially
-on one runner with Spark 3.5.4, Java 17, `local[4]`, a 4 GiB driver and Kryo.
-Each remote service runs on the same machine as Spark with one worker or shuffle
-server and local storage. These timings include contention for the runner's CPU
-and disk and do not measure cross-host network performance.
+on one runner with Spark 3.5.4, Java 17, `local[4]`, an 8 GiB driver and Kryo.
+Each service runs one worker or shuffle server alongside Spark, with 1 GiB of
+heap and 1 GiB of direct memory. Both use memory first and spill to local disk.
+Celeborn (`MEMORY,HDD`) and Uniffle (`MEMORY_LOCALFILE`) each have a 512 MiB
+shuffle storage budget. Their eviction policies differ. Timings include CPU
+and disk contention on the runner and do not measure cross-host networking.
 
 The job summary shows the sum of mean query times in milliseconds. Download
 `shuffle_<benchmark>-<scale>` for the three JSON files, total and per-query
 charts, and speedups relative to Spark. On failure, the workflow also uploads
 available service logs in `shuffle_logs_<benchmark>-<scale>`.
 
-The `profile-cpu` input is enabled by default. [async-profiler 4.6](https://github.com/async-profiler/async-profiler/releases/tag/v4.6)
-samples CPU time at 10 ms intervals for each Spark driver and shuffle service
-from JVM startup through shutdown. Download `shuffle_cpu_<benchmark>-<scale>`
-and open the HTML flame graphs in a browser. For example, compare
-`celeborn-driver.html` with `celeborn-worker.html` to see where each process
-spends CPU time. Disable `profile-cpu` to measure timings without sampling overhead.
+Download `shuffle_event_logs_<benchmark>-<scale>` for Zstandard-compressed
+Spark event logs, including available logs from failed runs. Point the Spark
+History Server's `spark.history.fs.logDirectory` at the extracted `vanilla/`,
+`celeborn/` or `uniffle/` directory. Job group IDs such as `q88-0` identify the
+query and iteration. Iteration `-1` is a warm-up.
+
+The `profile-cpu` input is enabled by default. It uses
+[async-profiler 4.6](https://github.com/async-profiler/async-profiler/releases/tag/v4.6)
+to sample CPU and wall time together for each Spark driver and shuffle service JVM.
+The workflow converts each JVM's JFR recording into two flame graphs.
+
+| Profile | Sampling interval | Artifact |
+| --- | --- | --- |
+| CPU | 10 ms | `shuffle_cpu_<benchmark>-<scale>` |
+| Wall clock | 50 ms, including sleeping and blocked threads | `shuffle_wall_<benchmark>-<scale>` |
+
+Open the same HTML file (for example, `celeborn-driver.html`) in both artifacts
+to compare CPU work and waiting. Disable `profile-cpu` to skip both sampling
+modes. Spark event logging stays enabled.
 
 If a Spark driver or shuffle service JVM runs out of heap, download the
 `.hprof` files from `shuffle_heap_dumps_<benchmark>-<scale>` within 3 days.
