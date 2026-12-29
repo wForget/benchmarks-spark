@@ -106,6 +106,7 @@ case "$engine" in
     args+=(
       --driver-class-path "$work_dir"/spark/celeborn-client-spark-3-shaded_2.12-*.jar
       --conf spark.shuffle.manager=org.apache.spark.shuffle.celeborn.SparkShuffleManager
+      --conf spark.sql.adaptive.localShuffleReader.enabled=false
       --conf spark.celeborn.master.endpoints=127.0.0.1:9097
       --conf spark.celeborn.client.push.replicate.enabled=false
       --conf spark.celeborn.client.spark.shuffle.fallback.policy=NEVER
