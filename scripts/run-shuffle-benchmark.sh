@@ -26,17 +26,6 @@ cleanup() {
 }
 trap cleanup EXIT
 
-install_release() {
-  local release=$1 checksum=$2
-  local archive="$RUNNER_TEMP/shuffle-archives/${release##*/}"
-  mkdir -p "$RUNNER_TEMP/shuffle-archives"
-  if [[ ! -f "$archive" ]]; then
-    curl -fsSL --retry 3 "https://archive.apache.org/dist/$release" -o "$archive"
-  fi
-  echo "$checksum  $archive" | sha512sum -c -
-  tar -xzf "$archive" --strip-components=1 -C "$work_dir"
-}
-
 jvm_options() {
   local name=$1 cpu_event=cpu
   printf '%s' "-XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=\"$heap_dumps/$name.hprof\""
@@ -73,8 +62,7 @@ wait_for_registration() {
 }
 
 start_celeborn() {
-  install_release celeborn/celeborn-0.6.3/apache-celeborn-0.6.3-bin.tgz \
-    ba86c9799348a260bdd5c12a3dad3f5ca32236e609ee659aab8116b6445583605a755adac8271861b65b928fee630cd87151293e4b319df1561d7cb2e4f4e229
+  tar -xzf "$RUNNER_TEMP/shuffle-archives/celeborn.tgz" --strip-components=1 -C "$work_dir"
   export CELEBORN_NO_DAEMONIZE=1 CELEBORN_LOCAL_IP=127.0.0.1
   export CELEBORN_WORKER_MEMORY=$server_memory CELEBORN_WORKER_OFFHEAP_MEMORY=$server_memory
   cat >"$work_dir/conf/celeborn-defaults.conf" <<EOF
@@ -82,6 +70,8 @@ celeborn.master.host 127.0.0.1
 celeborn.master.http.host 127.0.0.1
 celeborn.worker.http.host 127.0.0.1
 celeborn.storage.availableTypes $celeborn_storage
+# Keep storage plus read buffers below the worker's 0.7 resume threshold.
+celeborn.worker.directMemoryRatioForReadBuffer 0.1
 celeborn.worker.directMemoryRatioForMemoryFileStorage $storage_ratio
 celeborn.worker.storage.dirs $work_dir/shuffle
 celeborn.worker.storage.disk.reserve.size 1g
@@ -92,8 +82,7 @@ EOF
 }
 
 start_uniffle() {
-  install_release uniffle/0.10.0/apache-uniffle-0.10.0-bin.tar.gz \
-    66efc728a0a2bddc53d4ebdf6c5af181baf974b180bb3d85129ff3b73a45508973f30ecaf0a86cd86ce2cc341c9bf48ae37b18c73d0aaefd58d2cf4263824dcf
+  tar -xzf "$RUNNER_TEMP/shuffle-archives/uniffle.tgz" --strip-components=1 -C "$work_dir"
   export RSS_IP=127.0.0.1
   cat >"$work_dir/conf/coordinator.conf" <<EOF
 rss.rpc.server.port 19999
@@ -110,7 +99,7 @@ rss.server.buffer.capacity.ratio $storage_ratio
 rss.storage.basePath $work_dir/shuffle
 rss.server.heartbeat.delay 1000
 EOF
-  # The binary release expects Hadoop on the classpath. Use Spark's Hadoop client.
+  # Uniffle expects Hadoop on the classpath. Use Spark's Hadoop client.
   mkdir "$work_dir/hadoop"
   ln -s "$SPARK_HOME"/jars/{hadoop-client-*,commons-logging-*,commons-io-*,commons-collections-*}.jar "$work_dir/hadoop/"
   start_service uniffle-coordinator java -Xmx1g --add-opens=java.base/java.lang=ALL-UNNAMED \

@@ -113,15 +113,21 @@ Open **Actions → Spark Shuffle Benchmark (Celeborn and Uniffle) → Run workfl
 Select `tpch` (default) or `tpcds` and a scale factor of `tiny`, `1` (default), or `10`.
 Use `tpch` with `tiny` for a quick integration check.
 
-The [workflow](.github/workflows/benchmark-shuffle.yml) reuses the benchmark build
-and dataset cache. It runs Spark's default shuffle, [Celeborn 0.6.3](https://celeborn.apache.org/docs/0.6.3/)
-and [Uniffle 0.10.0](https://github.com/apache/uniffle/tree/v0.10.0) sequentially
-on one runner with Spark 3.5.4, Java 17, `local[4]`, an 8 GiB driver and Kryo.
+Each [workflow run](.github/workflows/benchmark-shuffle.yml) builds the services
+and Spark 3.5.4 clients from [Celeborn `main`](https://github.com/apache/celeborn/tree/main)
+and [Uniffle `master`](https://github.com/apache/uniffle/tree/master) in parallel.
+The build summaries link to the exact commits used.
+
+The workflow reuses the benchmark build and dataset cache. It runs Spark's
+default shuffle, Celeborn and Uniffle sequentially on one runner with
+Spark 3.5.4, Java 17, `local[4]`, an 8 GiB driver and Kryo.
 Each service runs one worker or shuffle server alongside Spark, with 1 GiB of
 heap and 1 GiB of direct memory. Both use memory first and spill to local disk.
 Celeborn (`MEMORY,HDD`) and Uniffle (`MEMORY_LOCALFILE`) each have a 512 MiB
-shuffle storage budget. Their eviction policies differ. Timings include CPU
-and disk contention on the runner and do not measure cross-host networking.
+shuffle storage budget. Celeborn's read buffer limit is 10% of direct memory
+so that storage and read buffers together stay below its 70% resume threshold.
+The two services use different eviction policies. Timings include CPU and
+disk contention on the runner and do not measure cross-host networking.
 
 The job summary shows the sum of mean query times in milliseconds. Download
 `shuffle_<benchmark>-<scale>` for the three JSON files, total and per-query

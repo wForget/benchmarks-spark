@@ -28,14 +28,62 @@ jobs:
   build-benchmark:
     uses: ./.github/workflows/build-benchmark.yml
     with:
-      java-version: '17'
-      spark-version: '3.5.4'
+      java-version: &java-version '17'
+      spark-version: &spark-version '3.5.4'
       benchmark: ${{ inputs.benchmark }}
       benchmark-scale: ${{ inputs.benchmark-scale }}
 
+  build-shuffle:
+    name: Build apache/${{ matrix.engine }} (${{ matrix.ref }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - engine: celeborn
+            ref: main
+          - engine: uniffle
+            ref: master
+    env:
+      SPARK_VERSION: *spark-version
+      MAVEN_ARGS: -B -ntp
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          repository: apache/${{ matrix.engine }}
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - name: Record source revision
+        run: |
+          repo=apache/${{ matrix.engine }}
+          sha=$(git rev-parse HEAD)
+          echo "[$repo@$sha](https://github.com/$repo/commit/$sha)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: *java-version
+          cache: maven
+      - name: Build Celeborn services and Spark client
+        if: matrix.engine == 'celeborn'
+        run: |
+          ./build/make-distribution.sh -Pspark-3.5 "-Dspark.version=$SPARK_VERSION"
+          mv apache-celeborn-*-bin.tgz celeborn.tgz
+      - name: Build Uniffle services and Spark client
+        if: matrix.engine == 'uniffle'
+        run: |
+          ./build_distribution.sh --spark3-profile spark3.5 --spark3-mvn "-Dspark.version=$SPARK_VERSION" \
+            --without-mr --without-tez --without-dashboard
+          mv rss-*.tgz uniffle.tgz
+      - uses: actions/upload-artifact@v6
+        with:
+          name: shuffle-dist-${{ matrix.engine }}
+          path: ${{ matrix.engine }}.tgz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
   run-benchmark:
     name: Compare Spark, Celeborn and Uniffle
-    needs: build-benchmark
+    needs: [build-benchmark, build-shuffle]
     runs-on: ubuntu-latest
     env:
       BENCHMARK: ${{ inputs.benchmark }}
@@ -43,10 +91,12 @@ jobs:
       SPARK_LOCAL_IP: 127.0.0.1
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: *java-version
       - name: Get cached benchmark lib
         uses: actions/cache/restore@v5
         with:
@@ -65,12 +115,13 @@ jobs:
       - name: Setup Spark
         uses: ./.github/actions/setup-spark
         with:
-          spark-version: '3.5.4'
-      - name: Cache shuffle service distributions
-        uses: actions/cache@v5
+          spark-version: *spark-version
+      - name: Download shuffle distributions built in this run
+        uses: actions/download-artifact@v7
         with:
+          pattern: shuffle-dist-*
+          merge-multiple: true
           path: ${{ runner.temp }}/shuffle-archives
-          key: shuffle-archives-${{ hashFiles('scripts/run-shuffle-benchmark.sh') }}
       - name: Set up async-profiler
         if: inputs.profile-cpu
         working-directory: ${{ runner.temp }}
