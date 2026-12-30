@@ -148,7 +148,7 @@ jobs:
             echo '| --- | ---: | ---: |'
             for engine in vanilla celeborn uniffle; do
               jq -r --arg engine "$engine" \
-                '"| \($engine) | \(length) | \([.[]] | add | round) |"' \
+                '"| \($engine) | \(length) | \(map(.avgMs? // .) | add | round) |"' \
                 "benchmark-results/$engine/${BENCHMARK}_${SCALE}.json"
             done
           } >> "$GITHUB_STEP_SUMMARY"

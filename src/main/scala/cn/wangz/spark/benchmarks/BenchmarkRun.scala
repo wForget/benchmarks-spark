@@ -2,6 +2,7 @@ package cn.wangz.spark.benchmarks
 
 import cn.wangz.spark.benchmarks.benchmark.Benchmark
 import org.apache.hadoop.fs.Path
+import org.apache.spark.benchmark.BenchmarkMetricsListener
 import org.apache.spark.internal.Logging
 import org.apache.spark.sql.{Row, SparkSession}
 import org.rogach.scallop.Subcommand
@@ -19,31 +20,41 @@ class BenchmarkRun(context: BenchmarkContext, conf: BenchmarkConf) extends Loggi
     val benchmarkName = conf.name.getOrElse(s"${context.benchmarkType} ${conf.scale()}")
 
     val benchmark = new Benchmark(benchmarkName, minNumIters = conf.minNumIters(), warmupTime = 200.millis)
+    val sc = spark.sparkContext
+    val listener = new BenchmarkMetricsListener
 
     context.querySQLs.foreach { case (name, query) =>
       benchmark.addTimerCase(name) { timer =>
         logInfo(s"Running benchmark case: $name")
 
-        // set query to description
-        spark.sparkContext.setJobGroup(s"$name-${timer.iteration}", query)
-
+        val groupId = s"$name-${timer.iteration}"
+        if (timer.iteration >= 0) listener.registerIteration(name, groupId)
+        sc.setJobGroup(groupId, query)
         timer.startTiming()
-        val rows = spark.sql(query).collect()
-        timer.stopTiming()
+        val rows = try {
+          spark.sql(query).collect()
+        } finally {
+          timer.stopTiming()
+          sc.clearJobGroup()
+        }
 
         if (conf.checkResult() && context.benchmarkType != BenchmarkType.TERASORT) {
           checkResult(name, rows)
         }
       }
     }
-    val results = benchmark.run()
 
-    // generate benchmark result
-    val resultMap = results.zip(benchmark.benchmarks).map { case (result, benchmarkCase) =>
-      val name = benchmarkCase.name
-      val time = result.avgMs
-      (name, time)
-    }.toMap
+    sc.addSparkListener(listener)
+    val resultMap = try {
+      val results = benchmark.run()
+      val metrics = listener.awaitMetrics(sc)
+      results.zip(benchmark.benchmarks).map { case (result, benchmarkCase) =>
+        val name = benchmarkCase.name
+        name -> result.copy(metrics = metrics(name))
+      }.toMap
+    } finally {
+      sc.removeSparkListener(listener)
+    }
 
     val outputDir = conf.output.getOrElse(".")
     saveResultJsonFile(outputDir, Utils.MAPPER.writeValueAsString(resultMap))

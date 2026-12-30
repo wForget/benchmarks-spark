@@ -109,6 +109,39 @@ To write benchmark results to HDFS directly:
 benchmark --type=tpcds --scale=1 --output=hdfs://namenode:8020/benchmarks/vanilla
 ```
 
+### Result format
+
+Each query now maps to an object with its mean, best and sample standard
+deviation in milliseconds and a `metrics` map. For example, one query in
+`terasort_tiny.json` might look like this.
+
+```json
+{
+  "terasort": {
+    "avgMs": 220.0,
+    "bestMs": 200.0,
+    "stdevMs": 20.0,
+    "metrics": {
+      "shuffleReadBytes": 5746500.0,
+      "shuffleReadRecords": 100000.0,
+      "shuffleFetchWaitTimeMs": 0.0,
+      "shuffleWriteBytes": 5746500.0,
+      "shuffleWriteRecords": 100000.0,
+      "shuffleWriteTimeMs": 28.75,
+      "memoryBytesSpilled": 0.0,
+      "diskBytesSpilled": 0.0
+    }
+  }
+}
+```
+
+The listener sums Spark task metrics across all successful tasks in each
+measured iteration, then averages those totals across iterations. Warm-up
+and checksum jobs are excluded. Shuffle reads include local and remote data.
+Fetch wait and write times sum task time, so they can exceed wall-clock time.
+The comparison script accepts both this format and older files that store
+only the mean time per query.
+
 ## Compare Spark shuffle managers in GitHub Actions
 
 Open **Actions → Spark Shuffle Benchmark (Celeborn and Uniffle) → Run workflow**.

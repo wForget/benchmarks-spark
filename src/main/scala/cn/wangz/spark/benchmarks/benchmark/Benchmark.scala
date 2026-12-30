@@ -172,7 +172,11 @@ object Benchmark {
   }
 
   case class Case(name: String, fn: Timer => Unit, numIters: Int)
-  case class Result(avgMs: Double, bestMs: Double, stdevMs: Double)
+  case class Result(
+      avgMs: Double,
+      bestMs: Double,
+      stdevMs: Double,
+      metrics: Map[String, Double] = Map.empty)
 
   /**
    * This should return a user helpful JVM & OS information.

@@ -154,7 +154,11 @@ def main(files, labels, benchmark: str, title: str):
     results = []
     for filename in files:
         with open(filename) as f:
-            results.append(json.load(f))
+            # Older result files store the mean time directly.
+            results.append({
+                query: result["avgMs"] if isinstance(result, dict) else result
+                for query, result in json.load(f).items()
+            })
     generate_summary(results, labels, benchmark, title)
     generate_query_comparison_chart(results, labels, benchmark, title)
 
