@@ -5,7 +5,7 @@ on:
     inputs:
       benchmark:
         default: 'tpcds'
-        description: 'Benchmark to run (tpcds or tpch)'
+        description: 'Benchmark to run (tpcds, tpch or terasort)'
         required: true
         type: string
       benchmark-scale:

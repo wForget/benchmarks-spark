@@ -18,7 +18,7 @@ class DataGen(context: BenchmarkContext, conf: DataGenConf) extends Logging {
       spark.sql(sql).collect()
     }
 
-    if (conf.checkFileGen()) {
+    if (conf.checkFileGen() && context.benchmarkType != BenchmarkType.TERASORT) {
       genCheckFile()
     }
     logInfo("Data generation finished.")
@@ -59,9 +59,15 @@ class DataGen(context: BenchmarkContext, conf: DataGenConf) extends Logging {
 }
 
 class DataGenConf extends Subcommand("data") {
-  val `type` = opt[String](required = true, descr = "Benchmark type: tpcds, tpch")
+  val `type` = opt[String](required = true, descr = "Benchmark type: tpcds, tpch, terasort")
   val scale = opt[String](required = true, descr = "Scale factor: tiny, 1, 10, 100...")
   val format = opt[String](required = false, default = Some("parquet"), descr = "Data format of generated data: parquet, orc, csv...")
   val database = opt[String](required = false, default = Some("default"), descr = "Database name of generated data")
-  val checkFileGen = opt[Boolean](required = false, default = Some(false), descr = "If generate checksum file")
+  val checkFileGen = opt[Boolean](required = false, default = Some(false), descr = "Generate checksum files for TPC-DS and TPC-H only")
+
+  validate(`type`, format) { (benchmark, dataFormat) =>
+    if (benchmark.equalsIgnoreCase("terasort") && !Seq("parquet", "orc").exists(_.equalsIgnoreCase(dataFormat))) {
+      Left("TeraSort requires parquet or orc for binary keys and values")
+    } else Right(())
+  }
 }

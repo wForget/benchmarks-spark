@@ -15,10 +15,10 @@ object Main {
 
     new Conf(args).subcommand match {
       case Some(conf: DataGenConf) =>
-        val context: BenchmarkContext = BenchmarkContext(spark, conf.`type`())
+        val context = BenchmarkContext(spark, conf.`type`(), conf.scale())
         new DataGen(context, conf).run()
       case Some(conf: BenchmarkConf) =>
-        val context = BenchmarkContext(spark, conf.`type`())
+        val context = BenchmarkContext(spark, conf.`type`(), conf.scale())
         new BenchmarkRun(context, conf).run()
         spark.stop()
         exit(0)

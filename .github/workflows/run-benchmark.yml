@@ -28,7 +28,7 @@ on:
         required: false
         type: string
       benchmark:
-        description: 'Benchmark to run (tpcds or tpch)'
+        description: 'Benchmark to run (tpcds, tpch or terasort)'
         required: true
         type: string
       benchmark-scale:
@@ -67,7 +67,7 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: benchmarks-spark-native-*.jar
-          key: benchmarks-spark-native-lib-${{ hashFiles('pom.xml', '**/*.scala', '**/*.java') }}
+          key: benchmarks-spark-native-lib-${{ hashFiles('pom.xml', '**/*.scala', '**/*.java', 'src/main/resources/**/*.sql') }}
           fail-on-cache-miss: 'true'
       - name: Get cached benchmark data
         uses: actions/cache/restore@v5

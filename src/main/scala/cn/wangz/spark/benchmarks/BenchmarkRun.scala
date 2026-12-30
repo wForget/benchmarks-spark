@@ -31,8 +31,7 @@ class BenchmarkRun(context: BenchmarkContext, conf: BenchmarkConf) extends Loggi
         val rows = spark.sql(query).collect()
         timer.stopTiming()
 
-        // check result do not need to be timed
-        if (conf.checkResult()) {
+        if (conf.checkResult() && context.benchmarkType != BenchmarkType.TERASORT) {
           checkResult(name, rows)
         }
       }
@@ -65,7 +64,7 @@ class BenchmarkRun(context: BenchmarkContext, conf: BenchmarkConf) extends Loggi
       "null"
     }
     val expectedChecksum = readChecksum(name)
-    assert(checksum == readChecksum(name), s"Checksum mismatch for $name, expected: $expectedChecksum, got: $checksum")
+    require(checksum == expectedChecksum, s"Checksum mismatch for $name, expected: $expectedChecksum, got: $checksum")
   }
 
   private def readChecksum(name: String): String = {
@@ -93,11 +92,11 @@ class BenchmarkRun(context: BenchmarkContext, conf: BenchmarkConf) extends Loggi
 }
 
 class BenchmarkConf extends Subcommand("benchmark") {
-  val `type` = opt[String](required = true, descr = "Benchmark type: tpcds, tpch")
+  val `type` = opt[String](required = true, descr = "Benchmark type: tpcds, tpch, terasort")
   val scale = opt[String](required = true, descr = "Scale factor: tiny, 1, 10, 100...")
   val name = opt[String](required = false, descr = "The spark benchmark runner name of spark job")
   val output = opt[String](required = false, descr = "The output directory of benchmark result, resolved by Hadoop FileSystem")
   val database = opt[String](required = false, default = Some("default"), descr = "Database name of generated data, default is 'default'")
-  val checkResult = opt[Boolean](required = false, default = Some(false), descr = "If check result (hash sum), default is false")
+  val checkResult = opt[Boolean](required = false, default = Some(false), descr = "Check result checksums for TPC-DS and TPC-H only, default is false")
   val minNumIters = opt[Int](required = false, default = Some(3), descr = "Minimum number of iterations to run, default is 3")
 }

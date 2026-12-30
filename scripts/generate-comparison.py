@@ -42,7 +42,7 @@ def generate_query_speedup_chart(baseline, comparison, label1: str, label2: str,
     queries, speedups = zip(*results)
 
     # Create figure and axis
-    if benchmark == "tpch":
+    if len(queries) <= 22:
         fig, ax = plt.subplots(figsize=(10, 6))
     else:
         fig, ax = plt.subplots(figsize=(35, 10))
@@ -89,7 +89,9 @@ def generate_query_comparison_chart(results, labels, benchmark: str, title: str)
     index = np.arange(len(queries)) * 1.5
 
     # Create a bar chart
-    if benchmark == "tpch":
+    if len(queries) == 1:
+        fig, ax = plt.subplots(figsize=(7, 6))
+    elif len(queries) <= 22:
         fig, ax = plt.subplots(figsize=(15, 6))
     else:
         fig, ax = plt.subplots(figsize=(35, 6))
@@ -123,7 +125,10 @@ def generate_summary(results, labels, benchmark: str, title: str):
 
     # Add title and labels
     ax.set_title(title)
-    ax.set_ylabel(f'Total time for {len(queries)} {benchmark} queries (ms, lower is better)')
+    if len(queries) == 1:
+        ax.set_ylabel('Mean time (ms, lower is better)')
+    else:
+        ax.set_ylabel(f'Total time for {len(queries)} {benchmark} queries (ms, lower is better)')
 
     times = [round(x,0) for x in timings]
 
@@ -139,7 +144,11 @@ def generate_summary(results, labels, benchmark: str, title: str):
     plt.savefig(f'{benchmark}_allqueries.png', format='png')
 
 def query_names(result):
-    return sorted(list(result.keys()), key=lambda x: int(re.search(r'\d+', x).group()))
+    def sort_key(name):
+        number = re.search(r'\d+', name)
+        return (int(number.group()) if number else float('inf'), name)
+
+    return sorted(result, key=sort_key)
 
 def main(files, labels, benchmark: str, title: str):
     results = []
@@ -158,7 +167,7 @@ if __name__ == '__main__':
     argparse = argparse.ArgumentParser(description='Generate comparison')
     argparse.add_argument('filenames', nargs='+', type=str, help='JSON result files')
     argparse.add_argument('--labels', nargs='+', type=str, help='Labels')
-    argparse.add_argument('--benchmark', type=str, help='Benchmark name (tpch or tpcds)')
+    argparse.add_argument('--benchmark', type=str, help='Benchmark name (tpch, tpcds or terasort)')
     argparse.add_argument('--title', type=str, help='Chart title')
     args = argparse.parse_args()
     main(args.filenames, args.labels, args.benchmark, args.title)

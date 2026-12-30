@@ -6,7 +6,9 @@ This is a benchmark framework for Apache Spark, I use it to benchmark spark nati
 
 ## Generate data
 
-This generates benchmark datasets into spark warehouse by integrating [Apache Kyuubi TPC-DS/TPCH spark connector](https://kyuubi.readthedocs.io/en/master/connector/spark/tpcds.html). We can use it to generate datasets in different formats locally or remotely.
+The framework generates datasets in the Spark warehouse using the
+[Apache Kyuubi connector](https://kyuubi.readthedocs.io/en/master/connector/spark/tpcds.html)
+for TPC-DS and TPC-H and a built-in generator for TeraSort.
 
 Usage:
 
@@ -14,11 +16,11 @@ Usage:
 Main class: cn.wangz.spark.benchmarks.Main
 
 Subcommand: data
-  -c, --check-file-gen    If generate checksum file
+  -c, --check-file-gen    Generate checksum files for TPC-DS and TPC-H only
   -d, --database  <arg>   Database name of generated data
   -f, --format  <arg>     Data format of generated data: parquet, orc, csv...
   -s, --scale  <arg>      Scale factor: tiny, 1, 10, 100...
-  -t, --type  <arg>       Benchmark type: tpcds, tpch
+  -t, --type  <arg>       Benchmark type: tpcds, tpch, terasort
   -h, --help              Show help message
 ```
 
@@ -47,12 +49,12 @@ Usage:
 Main class: cn.wangz.spark.benchmarks.Main
 
 Subcommand: benchmark
-  -c, --check-result           If check result (hash sum), default is false
+  -c, --check-result           Check result checksums for TPC-DS and TPC-H only, default is false
   -d, --database  <arg>        Database name of generated data, default is 'default'
   -m, --min-num-iters  <arg>   Minimum number of iterations to run, default is 3
   -o, --output  <arg>          The output directory of benchmark result, resolved by Hadoop FileSystem
   -s, --scale  <arg>           Scale factor: tiny, 1, 10, 100...
-  -t, --type  <arg>            Benchmark type: tpcds, tpch
+  -t, --type  <arg>            Benchmark type: tpcds, tpch, terasort
   -h, --help                   Show help message
 ```
 
@@ -110,7 +112,7 @@ benchmark --type=tpcds --scale=1 --output=hdfs://namenode:8020/benchmarks/vanill
 ## Compare Spark shuffle managers in GitHub Actions
 
 Open **Actions → Spark Shuffle Benchmark (Celeborn and Uniffle) → Run workflow**.
-Select `tpch` (default) or `tpcds` and a scale factor of `tiny`, `1` (default), or `10`.
+Select `tpch` (default), `tpcds` or `terasort` and a scale factor of `tiny`, `1` (default), or `10`.
 Use `tpch` with `tiny` for a quick integration check.
 
 Each [workflow run](.github/workflows/benchmark-shuffle.yml) builds the services
@@ -122,12 +124,11 @@ The workflow reuses the benchmark build and dataset cache. It runs Spark's
 default shuffle, Celeborn and Uniffle sequentially on one runner with
 Spark 3.5.4, Java 17, `local[4]`, an 8 GiB driver and Kryo.
 Each service runs one worker or shuffle server alongside Spark, with 1 GiB of
-heap and 1 GiB of direct memory. Both use memory first and spill to local disk.
-Celeborn (`MEMORY,HDD`) and Uniffle (`MEMORY_LOCALFILE`) each have a 512 MiB
-shuffle storage budget. Celeborn's read buffer limit is 10% of direct memory
-so that storage and read buffers together stay below its 70% resume threshold.
-The two services use different eviction policies. Timings include CPU and
-disk contention on the runner and do not measure cross-host networking.
+heap and 1 GiB of direct memory. Celeborn stores shuffle files on local disk
+(`HDD`) and limits read buffers to 10% of direct memory. Uniffle uses a
+512 MiB memory buffer and spills to local disk (`MEMORY_LOCALFILE`).
+Timings include CPU and disk contention on the runner and do not measure
+cross-host networking.
 
 The job summary shows the sum of mean query times in milliseconds. Download
 `shuffle_<benchmark>-<scale>` for the three JSON files, total and per-query

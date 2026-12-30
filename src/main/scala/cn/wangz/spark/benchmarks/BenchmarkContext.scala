@@ -1,6 +1,7 @@
 package cn.wangz.spark.benchmarks
 
 import cn.wangz.spark.benchmarks.BenchmarkType.BenchmarkType
+import cn.wangz.spark.benchmarks.terasort.TeraSortBenchmarkContext
 import cn.wangz.spark.benchmarks.tpcds.TPCDSBenchmarkContext
 import cn.wangz.spark.benchmarks.tpch.TPCHBenchmarkContext
 import org.apache.spark.sql.SparkSession
@@ -58,10 +59,11 @@ abstract class BaseBenchmarkContext(sparkSession: SparkSession) extends Benchmar
 }
 
 object BenchmarkContext {
-    def apply(spark: SparkSession, benchmarkType: String): BenchmarkContext = {
+    def apply(spark: SparkSession, benchmarkType: String, scale: String): BenchmarkContext = {
       val context = BenchmarkType.withName(benchmarkType.toUpperCase) match {
         case BenchmarkType.TPCDS => new TPCDSBenchmarkContext(spark)
         case BenchmarkType.TPCH => new TPCHBenchmarkContext(spark)
+        case BenchmarkType.TERASORT => new TeraSortBenchmarkContext(spark, scale)
       }
       context.init()
       context
@@ -70,5 +72,5 @@ object BenchmarkContext {
 
 object BenchmarkType extends Enumeration {
   type BenchmarkType = Value
-  val TPCDS, TPCH = Value
+  val TPCDS, TPCH, TERASORT = Value
 }
