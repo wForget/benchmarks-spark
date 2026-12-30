@@ -25,5 +25,5 @@ class TeraSortBenchmarkContext(spark: SparkSession, scale: String) extends BaseB
 
   override def resourceName(name: String): String = s"terasort/$name.sql"
 
-  override def allQueries(): Seq[String] = Seq("terasort")
+  override def allQueries(): Seq[String] = Seq("terasort", "repartition", "skewjoin")
 }
