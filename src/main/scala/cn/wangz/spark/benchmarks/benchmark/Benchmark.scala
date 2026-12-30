@@ -98,7 +98,7 @@ class Benchmark(
     println("Finished benchmark: " + name)
     // scalastyle:on
 
-    results
+    results.toList
   }
 
   /**

@@ -1,0 +1,154 @@
+name: Nightly Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build Scala ${{ matrix.scala }} with Spark ${{ matrix.spark }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { scala: '2.12', spark: '3.5', java: '8' }
+          - { scala: '2.13', spark: '4.2', java: '17' }
+    env:
+      JAR: benchmarks-spark-native_${{ matrix.scala }}-nightly.jar
+      PROFILES: scala-${{ matrix.scala }},spark-${{ matrix.spark }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+      - name: Build the nightly JAR
+        run: |
+          mvn -B -ntp -P"$PROFILES" clean verify
+          cp target/benchmarks-spark-native-*.jar "$JAR"
+          sha256sum "$JAR" > "$JAR.sha256"
+      - name: Check Java ${{ matrix.java }} bytecode including bundled dependencies
+        shell: python
+        env:
+          JAVA_VERSION: ${{ matrix.java }}
+        run: |
+          import os
+          from zipfile import ZipFile
+
+          max_major = int(os.environ["JAVA_VERSION"]) + 44
+          with ZipFile(os.environ["JAR"]) as jar:
+              for name in jar.namelist():
+                  if not name.endswith(".class") or name.startswith("META-INF/versions/"):
+                      continue
+                  with jar.open(name) as entry:
+                      major = int.from_bytes(entry.read(8)[6:8], "big")
+                  if major > max_major:
+                      raise SystemExit(f"{name} requires class version {major}, expected at most {max_major}")
+      - uses: actions/upload-artifact@v6
+        with:
+          name: nightly-${{ matrix.scala }}
+          path: |
+            ${{ env.JAR }}
+            ${{ env.JAR }}.sha256
+          if-no-files-found: error
+
+  test:
+    name: Test Scala ${{ matrix.scala }} with Spark ${{ matrix.spark }} on Java ${{ matrix.java }}
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { scala: '2.12', spark: '3.5.4', java: '8' }
+          - { scala: '2.12', spark: '3.5.4', java: '11' }
+          - { scala: '2.12', spark: '3.5.4', java: '17' }
+          - { scala: '2.13', spark: '4.2.0', java: '17' }
+          - { scala: '2.13', spark: '4.2.0', java: '21' }
+          - { scala: '2.13', spark: '4.2.0', java: '25' }
+    env:
+      JAR: benchmarks-spark-native_${{ matrix.scala }}-nightly.jar
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - uses: ./.github/actions/setup-spark
+        with:
+          spark-version: ${{ matrix.spark }}
+          scala-binary-version: ${{ matrix.scala }}
+      - uses: actions/download-artifact@v7
+        with:
+          name: nightly-${{ matrix.scala }}
+      - name: Generate data and run TeraSort
+        env:
+          SPARK_LOCAL_IP: 127.0.0.1
+        run: |
+          sha256sum -c "$JAR.sha256"
+          submit=(
+            "$SPARK_HOME/bin/spark-submit"
+            --master 'local[2]'
+            --conf spark.ui.enabled=false
+            --conf spark.sql.shuffle.partitions=2
+            --class cn.wangz.spark.benchmarks.Main
+            "$JAR"
+          )
+          "${submit[@]}" data --type=terasort --scale=tiny
+          "${submit[@]}" benchmark --type=terasort --scale=tiny --min-num-iters=1
+          jq -e '.terasort | .avgMs > 0 and .metrics.shuffleWriteRecords == 100000' terasort_tiny.json
+
+  publish:
+    name: Publish GitHub nightly pre-release
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: nightly-*
+          merge-multiple: true
+      - name: Publish both tested JARs and checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          assets=()
+          for scala in 2.12 2.13; do
+            jar="benchmarks-spark-native_${scala}-nightly.jar"
+            sha256sum -c "$jar.sha256"
+            assets+=("$jar" "$jar.sha256")
+          done
+          notes="Built from $GITHUB_SHA
+
+          - Scala 2.12 with Spark 3.5.4 on Java 8, 11 and 17
+          - Scala 2.13 with Spark 4.2.0 on Java 17, 21 and 25"
+
+          # A previous release can be deleted while its tag still exists.
+          current=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/nightly" \
+            --jq '.[] | select(.ref == "refs/tags/nightly") | .object.sha')
+          if [[ -n "$current" && "$current" != "$GITHUB_SHA" ]]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/nightly" \
+              -f sha="$GITHUB_SHA" -F force=true --silent
+          fi
+
+          if gh release view nightly > /dev/null 2>&1; then
+            gh release upload nightly "${assets[@]}" --clobber
+            gh release edit nightly --prerelease --draft=false --title Nightly --notes "$notes"
+          else
+            gh release create nightly "${assets[@]}" --target "$GITHUB_SHA" \
+              --prerelease --title Nightly --notes "$notes"
+          fi

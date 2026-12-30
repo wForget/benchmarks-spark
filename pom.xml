@@ -10,9 +10,10 @@
 
     <properties>
         <java.version>1.8</java.version>
-        <scala.version>2.12.18</scala.version>
         <scala.binary.version>2.12</scala.binary.version>
+        <scala.version>2.12.18</scala.version>
         <spark.version>3.5.4</spark.version>
+
         <scallop.version>5.1.0</scallop.version>
         <kyuubi.version>1.10.1</kyuubi.version>
 
@@ -22,6 +23,39 @@
         <maven.compiler.target>${java.version}</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
+
+    <profiles>
+        <profile>
+            <id>scala-2.12</id>
+            <properties>
+                <scala.binary.version>2.12</scala.binary.version>
+                <scala.version>2.12.18</scala.version>
+            </properties>
+        </profile>
+        <profile>
+            <id>scala-2.13</id>
+            <properties>
+                <scala.binary.version>2.13</scala.binary.version>
+                <scala.version>2.13.18</scala.version>
+            </properties>
+        </profile>
+        <profile>
+            <id>spark-3.5</id>
+            <properties>
+                <spark.version>3.5.4</spark.version>
+                <java.version>1.8</java.version>
+            </properties>
+        </profile>
+        <profile>
+            <id>spark-4.2</id>
+            <properties>
+                <spark.version>4.2.0</spark.version>
+                <scala.binary.version>2.13</scala.binary.version>
+                <scala.version>2.13.18</scala.version>
+                <java.version>17</java.version>
+            </properties>
+        </profile>
+    </profiles>
 
     <dependencies>
         <dependency>
@@ -80,6 +114,7 @@
                 </executions>
                 <configuration>
                     <args>
+                        <arg>-target:jvm-${java.version}</arg>
                         <arg>-Ywarn-unused</arg> <!-- if you need exactly RemoveUnused -->
                     </args>
                     <javacArgs>
