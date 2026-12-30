@@ -73,6 +73,7 @@ celeborn.storage.availableTypes $celeborn_storage
 # Keep storage plus read buffers below the worker's 0.7 resume threshold.
 celeborn.worker.directMemoryRatioForReadBuffer 0.1
 celeborn.worker.directMemoryRatioForMemoryFileStorage $storage_ratio
+celeborn.worker.memoryFileStorage.evict.aggressiveMode.enabled true
 celeborn.worker.storage.dirs $work_dir/shuffle
 celeborn.worker.storage.disk.reserve.size 1g
 EOF
