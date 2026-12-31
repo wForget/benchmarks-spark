@@ -136,11 +136,11 @@ jobs:
 
       # Run sequentially so all three use the same runner and Hive metastore.
       - name: Run Spark with default shuffle
-        run: bash scripts/run-shuffle-benchmark.sh vanilla
+        run: bash .github/scripts/run-shuffle-benchmark.sh vanilla
       - name: Run Spark with Celeborn
-        run: bash scripts/run-shuffle-benchmark.sh celeborn
+        run: bash .github/scripts/run-shuffle-benchmark.sh celeborn
       - name: Run Spark with Uniffle
-        run: bash scripts/run-shuffle-benchmark.sh uniffle
+        run: bash .github/scripts/run-shuffle-benchmark.sh uniffle
       - name: Generate comparison
         run: |
           {
