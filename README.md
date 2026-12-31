@@ -2,7 +2,7 @@
 
 ## Overview
 
-This framework runs TPC-DS, TPC-H, and TeraSort benchmarks on Apache Spark and its native execution engines.
+This framework runs TPC-DS, TPC-H, and TeraSort benchmarks on Apache Spark.
 
 ## Generate data
 
