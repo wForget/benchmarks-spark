@@ -33,7 +33,9 @@ trait BenchmarkContext {
   def spark: SparkSession
 }
 
-abstract class BaseBenchmarkContext(sparkSession: SparkSession) extends BenchmarkContext {
+abstract class BaseBenchmarkContext(
+    sparkSession: SparkSession,
+    excludeQueries: Seq[String]) extends BenchmarkContext {
 
   override def spark: SparkSession = sparkSession
 
@@ -54,20 +56,24 @@ abstract class BaseBenchmarkContext(sparkSession: SparkSession) extends Benchmar
 
   def allQueries(): Seq[String]
 
-  def excludeQueries(): Seq[String] = Seq.empty
+  def excludeQueries(): Seq[String] = excludeQueries
 
 }
 
 object BenchmarkContext {
-    def apply(spark: SparkSession, benchmarkType: String, scale: String): BenchmarkContext = {
-      val context = BenchmarkType.withName(benchmarkType.toUpperCase) match {
-        case BenchmarkType.TPCDS => new TPCDSBenchmarkContext(spark)
-        case BenchmarkType.TPCH => new TPCHBenchmarkContext(spark)
-        case BenchmarkType.TERASORT => new TeraSortBenchmarkContext(spark, scale)
-      }
-      context.init()
-      context
+  def apply(
+      spark: SparkSession,
+      benchmarkType: String,
+      scale: String,
+      excludeQueries: Seq[String] = Seq.empty): BenchmarkContext = {
+    val context = BenchmarkType.withName(benchmarkType.toUpperCase) match {
+      case BenchmarkType.TPCDS => new TPCDSBenchmarkContext(spark, excludeQueries)
+      case BenchmarkType.TPCH => new TPCHBenchmarkContext(spark, excludeQueries)
+      case BenchmarkType.TERASORT => new TeraSortBenchmarkContext(spark, scale, excludeQueries)
     }
+    context.init()
+    context
+  }
 }
 
 object BenchmarkType extends Enumeration {

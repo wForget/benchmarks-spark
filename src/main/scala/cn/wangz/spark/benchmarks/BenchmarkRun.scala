@@ -23,7 +23,10 @@ class BenchmarkRun(context: BenchmarkContext, conf: BenchmarkConf) extends Loggi
     val sc = spark.sparkContext
     val listener = new BenchmarkMetricsListener
 
-    context.querySQLs.foreach { case (name, query) =>
+    val queries = context.querySQLs
+    require(queries.nonEmpty, "No queries left to run after applying --exclude")
+
+    queries.foreach { case (name, query) =>
       benchmark.addTimerCase(name) { timer =>
         logInfo(s"Running benchmark case: $name")
 
@@ -108,6 +111,9 @@ class BenchmarkConf extends Subcommand("benchmark") {
   val name = opt[String](required = false, descr = "The spark benchmark runner name of spark job")
   val output = opt[String](required = false, descr = "The output directory of benchmark result, resolved by Hadoop FileSystem")
   val database = opt[String](required = false, default = Some("default"), descr = "Database name of generated data, default is 'default'")
+  val exclude = opt[String](required = false, default = Some(""), descr = "Comma-separated query names to exclude, default is empty")
   val checkResult = opt[Boolean](required = false, default = Some(false), descr = "Check result checksums for TPC-DS and TPC-H only, default is false")
   val minNumIters = opt[Int](required = false, default = Some(3), descr = "Minimum number of iterations to run, default is 3")
+
+  def excludeQueries: Seq[String] = exclude().split(",").iterator.map(_.trim).filter(_.nonEmpty).toSeq
 }

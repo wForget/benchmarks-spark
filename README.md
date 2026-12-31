@@ -51,6 +51,7 @@ Main class: cn.wangz.spark.benchmarks.Main
 Subcommand: benchmark
   -c, --check-result           Check result checksums for TPC-DS and TPC-H only, default is false
   -d, --database  <arg>        Database name of generated data, default is 'default'
+  -e, --exclude  <arg>         Comma-separated query names to exclude, default is empty
   -m, --min-num-iters  <arg>   Minimum number of iterations to run, default is 3
   -o, --output  <arg>          The output directory of benchmark result, resolved by Hadoop FileSystem
   -s, --scale  <arg>           Scale factor: tiny, 1, 10, 100...

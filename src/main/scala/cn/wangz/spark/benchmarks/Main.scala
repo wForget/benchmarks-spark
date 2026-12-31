@@ -18,7 +18,7 @@ object Main {
         val context = BenchmarkContext(spark, conf.`type`(), conf.scale())
         new DataGen(context, conf).run()
       case Some(conf: BenchmarkConf) =>
-        val context = BenchmarkContext(spark, conf.`type`(), conf.scale())
+        val context = BenchmarkContext(spark, conf.`type`(), conf.scale(), conf.excludeQueries)
         new BenchmarkRun(context, conf).run()
         spark.stop()
         exit(0)

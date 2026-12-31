@@ -4,7 +4,8 @@ import cn.wangz.spark.benchmarks.{BaseBenchmarkContext, BenchmarkType, Utils}
 import cn.wangz.spark.benchmarks.BenchmarkType.BenchmarkType
 import org.apache.spark.sql.SparkSession
 
-class TPCDSBenchmarkContext(spark: SparkSession) extends BaseBenchmarkContext(spark) {
+class TPCDSBenchmarkContext(spark: SparkSession, excludeQueries: Seq[String])
+    extends BaseBenchmarkContext(spark, excludeQueries) {
 
   override def init(): Unit = {
     // configure kyuubi tpcds catalog

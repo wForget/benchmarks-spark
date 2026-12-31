@@ -3,7 +3,8 @@ package cn.wangz.spark.benchmarks.terasort
 import cn.wangz.spark.benchmarks.{BaseBenchmarkContext, BenchmarkType}
 import org.apache.spark.sql.SparkSession
 
-class TeraSortBenchmarkContext(spark: SparkSession, scale: String) extends BaseBenchmarkContext(spark) {
+class TeraSortBenchmarkContext(spark: SparkSession, scale: String, excludeQueries: Seq[String])
+    extends BaseBenchmarkContext(spark, excludeQueries) {
 
   override def init(): Unit = {
     import spark.implicits._
