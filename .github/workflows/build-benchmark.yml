@@ -51,19 +51,19 @@ jobs:
         id: get-benchmark-cache
         uses: actions/cache/restore@v5
         with:
-          path: benchmarks-spark-native-*.jar
-          key: benchmarks-spark-native-lib-${{ hashFiles('pom.xml', '**/*.scala', '**/*.java', 'src/main/resources/**/*.sql') }}
+          path: benchmarks-spark-*.jar
+          key: benchmarks-spark-lib-${{ hashFiles('pom.xml', '**/*.scala', '**/*.java', 'src/main/resources/**/*.sql') }}
       - name: Build benchmark lib
         if: steps.get-benchmark-cache.outputs.cache-hit != 'true'
         run: |
           mvn clean package -DskipTests
-          cp target/benchmarks-spark-native-*.jar .
+          cp target/benchmarks-spark-*.jar .
       - name: Cached benchmark lib
         if: steps.get-benchmark-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5
         with:
-          path: benchmarks-spark-native-*.jar
-          key: benchmarks-spark-native-lib-${{ hashFiles('pom.xml', '**/*.scala', '**/*.java', 'src/main/resources/**/*.sql') }}
+          path: benchmarks-spark-*.jar
+          key: benchmarks-spark-lib-${{ hashFiles('pom.xml', '**/*.scala', '**/*.java', 'src/main/resources/**/*.sql') }}
       - name: Setup Spark
         uses: ./.github/actions/setup-spark
         with:
@@ -92,7 +92,7 @@ jobs:
             --conf "spark.hadoop.javax.jdo.option.ConnectionURL=jdbc:derby:;databaseName=$PWD/data/metastore;create=true" \
             --conf spark.driver.memory=4g \
             --class cn.wangz.spark.benchmarks.Main \
-            benchmarks-spark-native-*.jar \
+            benchmarks-spark-*.jar \
             data --type="$BENCHMARK" --scale="$SCALE"
       - name: Cached benchmark data
         if: steps.get-benchmark-data-cache.outputs.cache-hit != 'true'

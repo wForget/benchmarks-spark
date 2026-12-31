@@ -121,8 +121,8 @@ jobs:
       - name: Get cached benchmark lib
         uses: actions/cache/restore@v5
         with:
-          path: benchmarks-spark-native-*.jar
-          key: benchmarks-spark-native-lib-${{ hashFiles('pom.xml', '**/*.scala', '**/*.java', 'src/main/resources/**/*.sql') }}
+          path: benchmarks-spark-*.jar
+          key: benchmarks-spark-lib-${{ hashFiles('pom.xml', '**/*.scala', '**/*.java', 'src/main/resources/**/*.sql') }}
           fail-on-cache-miss: 'true'
       - name: Get cached benchmark data
         uses: actions/cache/restore@v5
@@ -152,7 +152,7 @@ jobs:
         run: |
           WAREHOUSE_PATH=$(pwd)/data/warehouse
           METASTORE_PATH=$(pwd)/data/metastore
-          BENCHMARK_JAR=$(ls benchmarks-spark-native-*.jar)
+          BENCHMARK_JAR=$(ls benchmarks-spark-*.jar)
           $SPARK_HOME/bin/spark-submit \
             --master local\[4\] \
             --conf spark.sql.warehouse.dir=$WAREHOUSE_PATH \
@@ -167,7 +167,7 @@ jobs:
           cp $(pwd)/engine-jars/first/auron-spark-${{ inputs.spark-binary-version }}*.jar $SPARK_HOME/jars/
           WAREHOUSE_PATH=$(pwd)/data/warehouse
           METASTORE_PATH=$(pwd)/data/metastore
-          BENCHMARK_JAR=$(ls benchmarks-spark-native-*.jar)
+          BENCHMARK_JAR=$(ls benchmarks-spark-*.jar)
           $SPARK_HOME/bin/spark-submit \
             --master local\[4\] \
             --conf spark.sql.warehouse.dir=$WAREHOUSE_PATH \
@@ -193,7 +193,7 @@ jobs:
           cp $(pwd)/engine-jars/second/auron-spark-${{ inputs.spark-binary-version }}*.jar $SPARK_HOME/jars/
           WAREHOUSE_PATH=$(pwd)/data/warehouse
           METASTORE_PATH=$(pwd)/data/metastore
-          BENCHMARK_JAR=$(ls benchmarks-spark-native-*.jar)
+          BENCHMARK_JAR=$(ls benchmarks-spark-*.jar)
           $SPARK_HOME/bin/spark-submit \
             --master local\[4\] \
             --conf spark.sql.warehouse.dir=$WAREHOUSE_PATH \

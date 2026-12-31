@@ -149,6 +149,6 @@ mkdir -p "$event_logs"
   --conf "spark.sql.warehouse.dir=$PWD/data/warehouse" \
   --conf "spark.hadoop.javax.jdo.option.ConnectionURL=jdbc:derby:;databaseName=$PWD/data/metastore;create=true" \
   "${args[@]}" \
-  --class cn.wangz.spark.benchmarks.Main benchmarks-spark-native-*.jar \
+  --class cn.wangz.spark.benchmarks.Main benchmarks-spark-*.jar \
   benchmark --type="$BENCHMARK" --scale="$SCALE" --output="benchmark-results/$engine"
 test -s "benchmark-results/$engine/${BENCHMARK}_${SCALE}.json"

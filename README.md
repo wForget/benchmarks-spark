@@ -1,8 +1,8 @@
-# Benchmarks of spark native engine
+# benchmarks-spark
 
 ## Overview
 
-This is a benchmark framework for Apache Spark, I use it to benchmark spark native engines.
+This framework runs TPC-DS, TPC-H, and TeraSort benchmarks on Apache Spark and its native execution engines.
 
 ## Generate data
 
@@ -35,7 +35,7 @@ $SPARK_HOME/bin/spark-submit \
   --conf spark.sql.catalogImplementation=hive \
   --conf spark.hadoop.javax.jdo.option.ConnectionURL=jdbc:derby:\;databaseName=$METASTORE_PATH\;create=true \
   --class cn.wangz.spark.benchmarks.Main \
-  benchmarks-spark-native-1.0-SNAPSHOT.jar \
+  benchmarks-spark-1.0-SNAPSHOT.jar \
   data --type=tpcds --scale=1
 ```
 
@@ -70,7 +70,7 @@ $SPARK_HOME/bin/spark-submit \
   --conf spark.hadoop.javax.jdo.option.ConnectionURL=jdbc:derby:\;databaseName=$METASTORE_PATH\;create=true \
   --conf spark.driver.memory=4g \
   --class cn.wangz.spark.benchmarks.Main \
-  benchmarks-spark-native-1.0-SNAPSHOT.jar \
+  benchmarks-spark-1.0-SNAPSHOT.jar \
   benchmark --type=tpcds --scale=1 --output=benchmark-results/vanilla
 
 # Run spark benchmark with comet
@@ -89,7 +89,7 @@ $SPARK_HOME/bin/spark-submit \
   --conf spark.memory.offHeap.size=8g \
   --conf spark.comet.columnar.shuffle.unifiedMemoryAllocatorTest=true \
   --class cn.wangz.spark.benchmarks.Main \
-  benchmarks-spark-native-1.0-SNAPSHOT.jar \
+  benchmarks-spark-1.0-SNAPSHOT.jar \
   benchmark --type=tpcds --scale=1 --output=benchmark-results/comet
 ```
 
