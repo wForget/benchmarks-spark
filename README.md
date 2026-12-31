@@ -154,3 +154,7 @@ python scripts/generate-comparison.py \
   benchmark-results/vanilla/tpcds_1.json benchmark-results/comet/tpcds_1.json \
   --labels "Spark" "Comet" --benchmark "tpcds" --title "tpcds-1"
 ```
+
+## License
+
+This project is licensed under the [Apache License, Version 2.0](LICENSE).
