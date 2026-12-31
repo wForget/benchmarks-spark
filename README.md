@@ -1,5 +1,3 @@
-# benchmarks-spark
-
 ## Overview
 
 This framework runs TPC-DS, TPC-H, and TeraSort benchmarks on Apache Spark.
